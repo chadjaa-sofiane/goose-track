@@ -49,7 +49,7 @@ export const getDaysOfMonth = (
         i <= lastDateOfMonth.endOf('week').day();
         i++
     ) {
-        daysOfMonth.push(firstDateOfMonth.day(i))
+        daysOfMonth.push(lastDateOfMonth.day(i))
     }
 
     return daysOfMonth

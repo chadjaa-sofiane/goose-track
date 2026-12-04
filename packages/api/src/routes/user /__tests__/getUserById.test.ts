@@ -18,7 +18,7 @@ describe('getUserById', () => {
         await mongooseConnection.disconnect()
     })
 
-    const path = '/user/:id'
+    const path = '/api/v1/user/:id'
 
     it('should not accept invalid user id', async () => {
         const invalidUserIds = [

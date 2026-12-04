@@ -23,6 +23,7 @@ import {
     uploadTask,
     updateTaskById,
     isPersistedTaskId,
+    toTaskDateISO,
 } from '@/api/calendarApi'
 import PlusIcon from '@/assets/plus.svg?react'
 import { useToast } from '@/components/toast/toastProvider'
@@ -256,15 +257,10 @@ export const AddTask = ({ buttonClassName, ...props }: AddTaskProps) => {
         const { container, date, ...data } = inputs
         const action = dispatch(addTask({ container, date, ...data }))
         const localTaskId = action.payload.id as string
-        const taskDate = new Date(
-            date.year,
-            date.month,
-            date.date
-        ).toISOString()
         try {
             const result = await uploadTask({
                 ...data,
-                date: taskDate,
+                date: toTaskDateISO(date),
                 container: props.title,
             })
             if (result.success) {
@@ -338,11 +334,7 @@ export const UseEditTask = ({ ...rest }: EditTaskProps) => {
                     const result = await updateTaskById(currentTask.id, {
                         ...data,
                         container: rest.title,
-                        date: new Date(
-                            date.year,
-                            date.month,
-                            date.date
-                        ).toISOString(),
+                        date: toTaskDateISO(date),
                     })
                     if (!result.success) {
                         dispatch(

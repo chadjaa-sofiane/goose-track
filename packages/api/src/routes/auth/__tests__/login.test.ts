@@ -17,7 +17,7 @@ describe('Login API', () => {
         await mongooseConnection.disconnect()
     })
 
-    const path = '/auth/login'
+    const path = '/api/v1/auth/login'
 
     it('should validate email', async () => {
         const invalidEmailResponses = [

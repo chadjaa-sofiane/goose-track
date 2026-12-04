@@ -18,7 +18,7 @@ describe('updateUserData', () => {
         await mongooseConnection.disconnect()
     })
 
-    const path = '/user/update'
+    const path = '/api/v1/user/update'
 
     it('should update user data', async () => {
         const user = {

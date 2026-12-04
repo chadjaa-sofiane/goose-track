@@ -1,12 +1,14 @@
-FROM oven/bun
+# Dev image for the client (Vite dev server with hot reload).
+FROM oven/bun:1.2.4
 
 WORKDIR /app
 
 COPY package.json .
-RUN bun install 
+RUN bun install
 
 COPY . .
 
-EXPOSE 5173 
+EXPOSE 5173
 
-CMD ["bun", "dev", "--host"]
+ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
+CMD ["bun", "run", "dev", "--host"]

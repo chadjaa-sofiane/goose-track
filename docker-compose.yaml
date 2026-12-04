@@ -1,33 +1,130 @@
-version: '3.8'
-services:
-    # mongo:
-    #     image: mongo
-    #     container_name: mongo_container
-    #     ports:
-    #         - '27017:27017'
-    #     logging:
-    #         driver: none
-            
-    server:
-        build: './packages/server'
-        container_name: server_container
-        ports:
-            - '3000:3000'
-        volumes:
-            - './packages/server:/app'
-            - '/app/node_modules'
-            
-        
+# Local development stack. From the repo root:
+#
+#   docker compose up -d --build
+#
+# Settings come from ./.env (copy .env.example); every value has a dev default,
+# so it also works without one. See docker/README.md for details.
 
-    client:
-        build: './packages/client'
-        container_name: client_container
-        ports:
-            - '5173:5173'
-        volumes:
-            - './packages/client:/app'
-            - '/app/node_modules'
-        depends_on:
-            - server
-        stdin_open: true
-        tty: true
+services:
+  mongo:
+    image: mongo:7
+    container_name: goose_track_mongo
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # S3-compatible object storage for user uploads (profile images).
+  # SeaweedFS "all-in-one" mode: master + volume + filer + S3 gateway in one
+  # process, everything persisted under /data.
+  #   S3 API:   http://localhost:8333   (objects: /<bucket>/<key>)
+  #   Filer UI: http://localhost:8888   (browse stored files, no auth)
+  s3:
+    image: chrislusf/seaweedfs:latest
+    container_name: goose_track_s3
+    restart: unless-stopped
+    command: >
+      server
+      -ip=s3
+      -ip.bind=0.0.0.0
+      -dir=/data
+      -master.volumeSizeLimitMB=1024
+      -volume.max=0
+      -filer
+      -s3
+      -s3.port=8333
+    ports:
+      - '${S3_PORT:-8333}:8333'
+      - '${S3_FILER_PORT:-8888}:8888'
+    volumes:
+      - s3_data:/data
+    healthcheck:
+      # Filer is the last internal component to come up before the S3 gateway.
+      test: ['CMD', 'wget', '-q', '--spider', 'http://localhost:8888/']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # One-shot job (same image, so no extra pull): creates the uploads bucket,
+  # registers the API's access key and allows anonymous *read* on the bucket.
+  # Idempotent; runs alongside `api` (which does not wait for it) so a storage
+  # hiccup can never block the app. Check it with:  docker compose logs s3-init
+  s3-init:
+    image: chrislusf/seaweedfs:latest
+    container_name: goose_track_s3_init
+    restart: 'no'
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-goosetrack}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-goosetrack-secret}
+      S3_BUCKET: ${S3_BUCKET:-goose-track-uploads}
+    volumes:
+      - ./docker/s3-init.sh:/s3-init.sh:ro
+    entrypoint: ['/bin/sh', '/s3-init.sh']
+
+  api:
+    build:
+      context: ./packages/api
+    container_name: goose_track_api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      MONGODB_DEVELOPMENT_URI: mongodb://mongo:27017/development
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}
+      # S3-compatible storage – internal endpoint used by the API container.
+      S3_ENDPOINT: http://s3:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_FORCE_PATH_STYLE: 'true'
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-goosetrack}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-goosetrack-secret}
+      S3_BUCKET: ${S3_BUCKET:-goose-track-uploads}
+      # Public base URL the *browser* uses to load uploaded files.
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://localhost:8333}
+      UPLOAD_MAX_IMAGE_SIZE_MB: ${UPLOAD_MAX_IMAGE_SIZE_MB:-5}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+    volumes:
+      # Source is bind-mounted for hot reload; node_modules stays in the
+      # container and is re-synced on boot by docker-entrypoint.sh.
+      - ./packages/api:/app
+      - /app/node_modules
+
+  client:
+    build:
+      context: ./packages/client
+    container_name: goose_track_client
+    restart: unless-stopped
+    environment:
+      VITE_UPLOAD_MAX_IMAGE_SIZE_MB: ${UPLOAD_MAX_IMAGE_SIZE_MB:-5}
+      VITE_DEMO_USER_PASSWORD: ${VITE_DEMO_USER_PASSWORD:-}
+    depends_on:
+      - api
+    ports:
+      - '5173:5173'
+    volumes:
+      - ./packages/client:/app
+      - /app/node_modules
+    stdin_open: true
+    tty: true
+
+volumes:
+  mongo_data:
+  s3_data:

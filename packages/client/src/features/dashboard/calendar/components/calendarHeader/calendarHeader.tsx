@@ -14,15 +14,27 @@ import dayjs from 'dayjs'
 
 interface CalendarHeaderProps {
     setDisplay: (display: Display) => void
+    isLoadingTasks?: boolean
 }
 
-const CalendarHeader = ({ setDisplay }: CalendarHeaderProps) => {
+const CalendarHeader = ({
+    setDisplay,
+    isLoadingTasks = false,
+}: CalendarHeaderProps) => {
     const display = useAppSelector((state) => state.calendar.display)
 
     return (
         <div className="flex items-center justify-between">
             <div className="flex gap-x-2 items-center">
                 {display === 'month' ? <MonthHeader /> : <MonthDay />}
+                {isLoadingTasks && (
+                    <span
+                        role="status"
+                        className="text-sm text-text/60 animate-pulse"
+                    >
+                        Loading tasks...
+                    </span>
+                )}
             </div>
             <div>
                 <RadioSelector

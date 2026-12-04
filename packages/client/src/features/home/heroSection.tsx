@@ -83,6 +83,8 @@ const AuthenticationButtons = () => {
 }
 
 const DemoAccountCard = () => {
+    if (!DEMO_USER.password) return null
+
     const loginUrl = `/auth/login?email=${encodeURIComponent(
         DEMO_USER.email
     )}&password=${encodeURIComponent(DEMO_USER.password)}`

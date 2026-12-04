@@ -3,13 +3,14 @@ import chalk from 'chalk'
 import config from '@/configs/config'
 import createMongoose from '@/configs/db'
 import authRouter from '@/routes/auth'
-import userRouter from './routes/user '
+import userRouter from '@/routes/user'
 import taskRouter from '@/routes/task'
 import passport from 'passport'
 import jwtPassport from './configs/passport/jwt'
 import cookieParser from 'cookie-parser'
 import path from 'node:path'
 import { existsSync } from 'node:fs'
+import { checkStorage } from '@/lib/storage'
 
 import cors from 'cors'
 
@@ -37,6 +38,23 @@ app.use(cookieParser())
 jwtPassport(passport)
 app.use(passport.initialize())
 
+// Liveness + "which build is this" probe (no auth). Handy when a stale API
+// process is still bound to the port: a build without a route answers 404.
+const startedAt = new Date().toISOString()
+app.get('/api/v1/health', (_req, res) => {
+    res.status(200).json({
+        status: 'ok',
+        env: config.env,
+        startedAt,
+        uptimeSeconds: Math.round(process.uptime()),
+        features: { avatarUpload: true },
+        storage: {
+            endpoint: config.storage.endpoint,
+            bucket: config.storage.bucket,
+        },
+    })
+})
+
 // the routers
 app.use('/api/v1/auth', authRouter)
 app.use('/api/v1/user', userRouter)
@@ -63,6 +81,8 @@ config.env !== 'test' &&
                 `the server is working on PORT: ${config.hostname}:${config.port}`
             )
         )
+        // Fire-and-forget: only logs, never blocks or crashes the server.
+        void checkStorage()
     })
 
 process.on('uncaughtException', (error) => {

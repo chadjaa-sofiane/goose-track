@@ -18,7 +18,7 @@ describe('getUserById', () => {
         await mongooseConnection.disconnect()
     })
 
-    const path = '/user/me'
+    const path = '/api/v1/user/me'
 
     it('should return user data', async () => {
         const user = {

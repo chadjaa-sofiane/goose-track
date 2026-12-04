@@ -6,6 +6,7 @@ import {
 import {
     getUserData,
     updateUserData,
+    uploadUserAvatar,
     UpdateUserDataInputs,
     UserFields,
 } from '@/api/userApi'
@@ -40,6 +41,13 @@ export const updateUserDataAsync = createAsyncThunk(
     }
 )
 
+export const uploadUserAvatarAsync = createAsyncThunk(
+    'user/uploadAvatar',
+    async (file: File) => {
+        return await uploadUserAvatar(file)
+    }
+)
+
 const userSlice = createSlice({
     name: 'user',
     initialState,
@@ -63,6 +71,11 @@ const userSlice = createSlice({
                 state.data = null
             })
             .addCase(updateUserDataAsync.fulfilled, (state, action) => {
+                if (action.payload?.success) {
+                    state.data = action.payload.data
+                }
+            })
+            .addCase(uploadUserAvatarAsync.fulfilled, (state, action) => {
                 if (action.payload?.success) {
                     state.data = action.payload.data
                 }

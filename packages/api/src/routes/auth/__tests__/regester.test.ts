@@ -17,7 +17,7 @@ describe('Register API', () => {
         await mongooseConnection.disconnect()
     })
 
-    const path = '/auth/register'
+    const path = '/api/v1/auth/register'
 
     it('should validate name', async () => {
         const invalidNameResponses = [

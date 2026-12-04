@@ -174,3 +174,12 @@ dist
 # Finder (MacOS) folder config
 .DS_Store
 
+# Environment variables
+.env.*
+!.env.example
+
+# Private keys
+*.pem
+
+# Turborepo cache
+.turbo

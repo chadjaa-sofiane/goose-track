@@ -11,6 +11,7 @@ export interface UserFields {
     phone?: string
     birthday?: string
     skype?: string
+    avatarURL?: string | null
 }
 
 export type ReturnedUserData = {
@@ -127,5 +128,57 @@ export const updateUserData = async (
         success: false,
         data: null,
         errors: null,
+    }
+}
+
+export type UploadAvatarError = { message: string }
+export type UploadAvatarResponse = Response<ReturnedUserData, UploadAvatarError>
+
+/**
+ * Uploads a new profile picture (multipart/form-data, field `avatar`).
+ * The server validates type (JPEG/PNG/GIF/WebP) and size and replies with the
+ * updated user, including the new `avatarURL`.
+ */
+export const uploadUserAvatar = async (
+    file: File
+): Promise<UploadAvatarResponse> => {
+    const formData = new FormData()
+    formData.append('avatar', file, file.name)
+
+    try {
+        const result = await apiV1.put<{ data: ReturnedUserData }>(
+            'user/avatar',
+            formData,
+            // Let the browser set the multipart boundary.
+            { headers: { 'Content-Type': 'multipart/form-data' } }
+        )
+        return {
+            success: true,
+            data: result.data.data,
+            errors: null,
+        }
+    } catch (error) {
+        if (isAxiosError(error)) {
+            const message: string | undefined =
+                error.response?.data?.errors?.message
+            return {
+                success: false,
+                data: null,
+                errors: {
+                    message:
+                        message ??
+                        (error.response
+                            ? 'Could not upload the image. Please try again.'
+                            : 'Network error. Please check your connection.'),
+                },
+            }
+        }
+        return {
+            success: false,
+            data: null,
+            errors: {
+                message: 'Could not upload the image. Please try again.',
+            },
+        }
     }
 }

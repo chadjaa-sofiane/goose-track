@@ -18,7 +18,7 @@ describe('Login API', () => {
         await mongooseConnection.disconnect()
     })
 
-    const path = '/auth/logout'
+    const path = '/api/v1/auth/logout'
 
     it('should return 401 error code, unAuthorized access', async () => {
         const response = await request(app).post(path)

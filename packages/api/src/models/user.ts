@@ -25,6 +25,13 @@ const userSchema = new Schema(
         skype: {
             type: String,
         },
+        // Profile picture stored in the S3 bucket: object key + public URL.
+        avatarKey: {
+            type: String,
+        },
+        avatarURL: {
+            type: String,
+        },
     },
     {
         timestamps: true,

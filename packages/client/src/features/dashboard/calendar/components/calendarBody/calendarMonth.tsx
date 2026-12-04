@@ -1,6 +1,7 @@
 import { useAppSelector } from '@/hooks/reduxHooks'
 import { cn, getDaysOfMonth, parseTime } from '@/lib/utils'
 import {
+    Containers,
     createEmptyContainer,
     deleteTask,
     markTask,
@@ -114,13 +115,7 @@ interface DayCellProps {
     selectedDay?: Dayjs | null
     year: number
     month: number
-    containers: Record<
-        string,
-        Record<
-            string,
-            Record<string, { id: string; title: string; tasks: Task[] }[]>
-        >
-    >
+    containers: Containers
 }
 
 const DayCell = ({ date, year, month, containers }: DayCellProps) => {
