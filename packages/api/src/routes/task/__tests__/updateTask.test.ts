@@ -106,6 +106,59 @@ describe('updateTask', () => {
         expect(saved?.userId.toString()).toBe(owner._id.toString())
     })
 
+    it('should ignore a userId in the body (a task cannot be handed to another user)', async () => {
+        const { user: owner, cookie } = await createUserWithToken(
+            'owner@email.com'
+        )
+        const { user: other } = await createUserWithToken('other@email.com')
+        const task = await createTaskFor(owner._id)
+
+        const response = await request(app)
+            .patch(pathFor(task._id.toString()))
+            .set('Cookie', cookie)
+            .send({ title: 'an updated title', userId: other._id.toString() })
+
+        expect(response.status).toBe(200)
+        expect(response.body.data.title).toBe('an updated title')
+        expect(response.body.data.userId).toBe(owner._id.toString())
+
+        const saved = await Task.findById(task._id)
+        expect(saved?.userId.toString()).toBe(owner._id.toString())
+        expect(await Task.countDocuments({ userId: other._id })).toBe(0)
+    })
+
+    it('should ignore fields that are not part of the update schema', async () => {
+        const { user, cookie } = await createUserWithToken('johndoe@email.com')
+        const task = await createTaskFor(user._id)
+
+        const response = await request(app)
+            .patch(pathFor(task._id.toString()))
+            .set('Cookie', cookie)
+            .send({
+                priority: 'high',
+                // server-managed: only the attachment endpoints may write it
+                attachments: [{ key: 'avatars/someone-else/1.png', name: 'x' }],
+            })
+
+        expect(response.status).toBe(200)
+        const saved = await Task.findById(task._id).lean()
+        expect(saved?.priority).toBe('high')
+        expect(saved?.attachments ?? []).toHaveLength(0)
+    })
+
+    it('should return 400 (not 500) for a malformed task id', async () => {
+        const { cookie } = await createUserWithToken('johndoe@email.com')
+
+        for (const badId of ['not-an-id', 'hello world!', '123']) {
+            const response = await request(app)
+                .patch(pathFor(badId))
+                .set('Cookie', cookie)
+                .send({ title: 'an updated title' })
+            expect(response.status).toBe(400)
+            expect(response.body.issues).toBeDefined()
+        }
+    })
+
     it('should return 404 for a task that does not exist', async () => {
         const { cookie } = await createUserWithToken('johndoe@email.com')
 

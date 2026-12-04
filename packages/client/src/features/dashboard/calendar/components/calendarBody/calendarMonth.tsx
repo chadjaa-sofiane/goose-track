@@ -9,6 +9,7 @@ import {
     setDate,
     setDisplay,
     Task,
+    type TasksDate,
     WEEK_DAYS,
 } from '@/redux/calendarSlice'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -16,7 +17,7 @@ import { useAppDispatch } from '@/hooks/reduxHooks'
 import { useState } from 'react'
 import { Dialog, DialogContent } from '@/components/dialog'
 import { Button } from '@/components/button'
-import { AddTask } from './TaskForm'
+import { AddTask, UseEditTask } from './TaskForm'
 import {
     deleteTaskById,
     isPersistedTaskId,
@@ -233,7 +234,7 @@ const DayCell = ({ date, year, month, containers }: DayCellProps) => {
                                 className="rounded-lg border border-accents-4 bg-accents-5/25 p-4"
                             >
                                 <div className="flex items-start justify-between gap-x-3">
-                                    <div>
+                                    <div className="min-w-0">
                                         <p className="text-sm font-semibold text-text/70">
                                             {task.containerTitle}
                                         </p>
@@ -243,6 +244,14 @@ const DayCell = ({ date, year, month, containers }: DayCellProps) => {
                                         <p className="mt-1 text-sm text-text/65">
                                             {task.start} - {task.end}
                                         </p>
+                                        {task.description && (
+                                            <p
+                                                className="mt-2 whitespace-pre-wrap break-words text-sm text-text/80"
+                                                data-testid="task-description"
+                                            >
+                                                {task.description}
+                                            </p>
+                                        )}
                                     </div>
                                     <span
                                         className={cn(
@@ -261,6 +270,10 @@ const DayCell = ({ date, year, month, containers }: DayCellProps) => {
                                     </span>
                                 </div>
                                 <div className="mt-3 flex gap-2">
+                                    <EditTaskButton
+                                        task={task}
+                                        date={datePayload}
+                                    />
                                     <div className="relative">
                                         <Button
                                             className="px-3 py-2 text-xs"
@@ -483,6 +496,38 @@ const DayCell = ({ date, year, month, containers }: DayCellProps) => {
                     </div>
                 </DialogContent>
             </Dialog>
+        </>
+    )
+}
+
+/**
+ * Opens the full task dialog (fields + attachments) from the month view.
+ * Each task gets its own editor because, unlike a board column, a day here
+ * mixes tasks from several containers.
+ */
+const EditTaskButton = ({
+    task,
+    date,
+}: {
+    task: TaskWithContainer
+    date: TasksDate
+}) => {
+    const { editTaskDialog, openEditTask } = UseEditTask({
+        container: task.containerId,
+        date,
+        title: task.containerTitle,
+    })
+    return (
+        <>
+            <Button
+                type="button"
+                className="px-3 py-2 text-xs"
+                onClick={() => openEditTask(task)}
+                aria-label={`Edit ${task.title}`}
+            >
+                Edit
+            </Button>
+            {editTaskDialog}
         </>
     )
 }

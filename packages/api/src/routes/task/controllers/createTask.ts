@@ -1,4 +1,4 @@
-import Task from '@/models/task'
+import Task, { TASK_DESCRIPTION_MAX_LENGTH } from '@/models/task'
 import { Request, RequestHandler } from 'express'
 import { z } from 'zod'
 
@@ -9,6 +9,15 @@ const parseTime = (value: string) => {
     return hours * 60 + minutes
 }
 
+/** Optional free text; surrounding whitespace is dropped, '' means "none". */
+export const descriptionSchema = z
+    .string()
+    .trim()
+    .max(
+        TASK_DESCRIPTION_MAX_LENGTH,
+        `the description can be at most ${TASK_DESCRIPTION_MAX_LENGTH} characters long`
+    )
+
 export const createTaskSchema = z.object({
     body: z
         .object({
@@ -16,6 +25,7 @@ export const createTaskSchema = z.object({
                 .string()
                 .min(5, 'the title should contain at least 5 letters')
                 .max(100, 'this title is too long'),
+            description: descriptionSchema.optional(),
             start: z.string().regex(timeRegex, 'invalid time format'),
             end: z.string().regex(timeRegex, 'invalid time format'),
             priority: z.enum(['low', 'medium', 'high']),

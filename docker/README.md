@@ -4,8 +4,8 @@ The local stack is defined in **`docker-compose.yaml` at the repo root** (this
 folder only holds helper scripts). Services:
 
 - `mongo` – MongoDB
-- `s3` – SeaweedFS, S3-compatible object storage for image uploads
-- `s3-init` – one-shot job (`docker/s3-init.sh`) that creates the uploads bucket + access key, then exits
+- `s3` – SeaweedFS, S3-compatible object storage for profile images and task attachments
+- `s3-init` – one-shot job (`docker/s3-init.sh`) that creates the two buckets + access key, then exits
 - `api` – Bun backend (hot reload)
 - `client` – Vite frontend (hot reload)
 
@@ -45,10 +45,10 @@ on boot and prints either `object storage ready: …` or a yellow
 `object storage NOT reachable …` warning in `docker compose logs api`.
 
 `s3-init` runs `docker/s3-init.sh` via `weed shell`:
-1. creates the `S3_BUCKET` bucket (default `goose-track-uploads`) if missing,
+1. creates the `S3_BUCKET` bucket (default `goose-track-uploads`) and the `S3_ATTACHMENTS_BUCKET` bucket (default `goose-track-attachments`) if missing,
 2. registers `S3_ACCESS_KEY` / `S3_SECRET_KEY` as an identity with full access (used by the API) — skipped when the key already exists, because SeaweedFS rejects duplicates,
-3. grants **anonymous read** on that bucket only, so uploaded images work directly in `<img src>`,
-4. verifies bucket + key are present (retrying up to 10×) and exits 0 — otherwise exits 1 with a clear error.
+3. grants **anonymous read** on `S3_BUCKET` only, so profile images work directly in `<img src>`. The attachments bucket gets **no** anonymous access: attachments are downloaded through `GET /api/v1/tasks/:id/attachments/:attachmentId`, which checks that the task belongs to the logged-in user,
+4. verifies both buckets + the key are present (retrying up to 10×) and exits 0 — otherwise exits 1 with a clear error.
 
 It never trusts `weed shell`'s exit code (it prints errors but exits 0) and is
 safe to re-run on every `up`.
@@ -76,7 +76,7 @@ sudo sh docker/doctor.sh
 Or by hand:
 
 ```bash
-curl -s http://localhost:3000/api/v1/health     # new build: JSON with "avatarUpload": true; old build: 404
+curl -s http://localhost:3000/api/v1/health     # new build: JSON with "avatarUpload": true, "taskAttachments": true; old build: 404
 sudo ss -ltnp | grep ':3000'                    # docker-proxy → container; "bun" → a bare-metal API process
 sudo docker compose ps                          # is goose_track_api Up, and from project "goose-track"?
 sudo docker compose logs api --tail 30          # watch for "the server is working on PORT"
@@ -89,8 +89,15 @@ an old project: `docker compose -p docker down --remove-orphans`) and run
 **Uploads fail / `object storage NOT reachable` in the api logs**
 
 ```bash
-docker compose logs s3-init          # should end with "[s3-init] OK - S3 bucket '…' is ready."
+docker compose logs s3-init          # should end with "[s3-init] OK - S3 buckets '…' (public read) and '…' (private) are ready."
 docker compose up -d s3-init         # re-run the bootstrap (idempotent)
+```
+
+Check that the attachments bucket is really private (anonymous requests must
+be refused, unlike the uploads bucket):
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8333/goose-track-attachments/   # expect 403
 ```
 
 **`Cannot find package '…'` in `api`/`client` logs** — stale `node_modules`

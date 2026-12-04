@@ -2,13 +2,17 @@ import { it, describe, expect, beforeAll, afterEach, afterAll } from "vitest";
 import { screen } from "@testing-library/react";
 import SignUpForm from "../signupForm";
 import { MemoryRouter } from "react-router-dom";
-import { setupWithStore } from "@/setupTests";
+import { setupWithStore } from "@/testUtils";
 import { setupServer } from "msw/node";
 import { HttpResponse, delay, http } from "msw";
 
 
+const API = 'http://localhost:3000/api/v1'
+
 const handlers = [
-    http.post('/auth/register', async () => {
+    // Full URL: the app calls the API at its absolute base URL, so a relative
+    // path never matches and the request would escape to the real network.
+    http.post(`${API}/auth/register`, async () => {
         await delay(400)
         return HttpResponse.json({
             data: null,
@@ -24,7 +28,8 @@ const server = setupServer(...handlers)
 
 describe("SignUpForm", () => {
 
-    beforeAll(() => server.listen())
+    // Fail loudly if a request is not handled instead of hitting the network.
+    beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 
     // Reset any runtime request handlers we may add during the tests.
     afterEach(() => server.resetHandlers())

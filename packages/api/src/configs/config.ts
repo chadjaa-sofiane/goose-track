@@ -19,14 +19,24 @@ export interface StorageConfig {
     forcePathStyle: boolean
     accessKey: string
     secretKey: string
+    /** Public-read bucket (profile pictures), served straight to the browser. */
     bucket: string
     /** Base URL the browser uses to load objects: `${publicUrl}/${bucket}/${key}` */
     publicUrl: string
+    /**
+     * Private bucket for task attachments. Never publicly readable: files are
+     * only downloaded through the API, which checks task ownership first.
+     */
+    attachmentsBucket: string
 }
 
 export interface UploadsConfig {
     /** Max accepted size for profile images, in bytes. */
     maxImageSizeBytes: number
+    /** Max accepted size for a single task attachment, in bytes. */
+    maxAttachmentSizeBytes: number
+    /** Max number of attachments a single task can have. */
+    maxAttachmentsPerTask: number
 }
 
 const parseBoolean = (value: string | undefined, fallback: boolean) => {
@@ -50,6 +60,8 @@ const storage: StorageConfig = {
         /\/+$/,
         ''
     ),
+    attachmentsBucket:
+        process.env.S3_ATTACHMENTS_BUCKET || 'goose-track-attachments',
 }
 
 const uploads: UploadsConfig = {
@@ -57,6 +69,11 @@ const uploads: UploadsConfig = {
         parsePositiveNumber(process.env.UPLOAD_MAX_IMAGE_SIZE_MB, 5) *
         1024 *
         1024,
+    maxAttachmentSizeBytes:
+        parsePositiveNumber(process.env.UPLOAD_MAX_ATTACHMENT_SIZE_MB, 25) *
+        1024 *
+        1024,
+    maxAttachmentsPerTask: 10,
 }
 
 const privateJwtKey = await Bun.file('private-key.pem').text()

@@ -47,10 +47,11 @@ app.get('/api/v1/health', (_req, res) => {
         env: config.env,
         startedAt,
         uptimeSeconds: Math.round(process.uptime()),
-        features: { avatarUpload: true },
+        features: { avatarUpload: true, taskAttachments: true },
         storage: {
             endpoint: config.storage.endpoint,
             bucket: config.storage.bucket,
+            attachmentsBucket: config.storage.attachmentsBucket,
         },
     })
 })

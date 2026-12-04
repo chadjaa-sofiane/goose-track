@@ -21,7 +21,8 @@ services:
       retries: 5
       start_period: 10s
 
-  # S3-compatible object storage for user uploads (profile images).
+  # S3-compatible object storage for user uploads: profile images (public-read
+  # bucket) and task attachments (private bucket, downloaded through the API).
   # SeaweedFS "all-in-one" mode: master + volume + filer + S3 gateway in one
   # process, everything persisted under /data.
   #   S3 API:   http://localhost:8333   (objects: /<bucket>/<key>)
@@ -53,8 +54,9 @@ services:
       retries: 12
       start_period: 10s
 
-  # One-shot job (same image, so no extra pull): creates the uploads bucket,
-  # registers the API's access key and allows anonymous *read* on the bucket.
+  # One-shot job (same image, so no extra pull): creates the uploads + the
+  # attachments bucket, registers the API's access key and allows anonymous
+  # *read* on the uploads bucket only (attachments stay private).
   # Idempotent; runs alongside `api` (which does not wait for it) so a storage
   # hiccup can never block the app. Check it with:  docker compose logs s3-init
   s3-init:
@@ -68,6 +70,7 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-goosetrack}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-goosetrack-secret}
       S3_BUCKET: ${S3_BUCKET:-goose-track-uploads}
+      S3_ATTACHMENTS_BUCKET: ${S3_ATTACHMENTS_BUCKET:-goose-track-attachments}
     volumes:
       - ./docker/s3-init.sh:/s3-init.sh:ro
     entrypoint: ['/bin/sh', '/s3-init.sh']
@@ -91,9 +94,12 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-goosetrack}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-goosetrack-secret}
       S3_BUCKET: ${S3_BUCKET:-goose-track-uploads}
+      # Private bucket for task attachments (never exposed to the browser).
+      S3_ATTACHMENTS_BUCKET: ${S3_ATTACHMENTS_BUCKET:-goose-track-attachments}
       # Public base URL the *browser* uses to load uploaded files.
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://localhost:8333}
       UPLOAD_MAX_IMAGE_SIZE_MB: ${UPLOAD_MAX_IMAGE_SIZE_MB:-5}
+      UPLOAD_MAX_ATTACHMENT_SIZE_MB: ${UPLOAD_MAX_ATTACHMENT_SIZE_MB:-25}
     depends_on:
       mongo:
         condition: service_healthy
@@ -114,6 +120,7 @@ services:
     restart: unless-stopped
     environment:
       VITE_UPLOAD_MAX_IMAGE_SIZE_MB: ${UPLOAD_MAX_IMAGE_SIZE_MB:-5}
+      VITE_UPLOAD_MAX_ATTACHMENT_SIZE_MB: ${UPLOAD_MAX_ATTACHMENT_SIZE_MB:-25}
       VITE_DEMO_USER_PASSWORD: ${VITE_DEMO_USER_PASSWORD:-}
     depends_on:
       - api

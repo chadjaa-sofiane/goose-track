@@ -1,4 +1,4 @@
-import { setup } from "@/setupTests"
+import { setup } from "@/testUtils"
 import { describe, expect, it, vi } from "vitest"
 import Tab from "./tab"
 import { screen } from "@testing-library/react"
