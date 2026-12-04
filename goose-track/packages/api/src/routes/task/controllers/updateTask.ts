@@ -1,6 +1,8 @@
 import Task from '@/models/task'
+import { descriptionSchema } from './createTask'
 import { RequestHandler } from 'express'
 import { z } from 'zod'
+import { objectIdSchema } from '@/lib/objectId'
 
 const timeRegex = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
 
@@ -11,7 +13,7 @@ const parseTime = (value: string) => {
 
 export const updateTaskSchema = z.object({
     params: z.object({
-        id: z.string().min(1),
+        id: objectIdSchema,
     }),
     body: z
         .object({
@@ -20,6 +22,8 @@ export const updateTaskSchema = z.object({
                 .min(5, 'the title should contain at least 5 letters')
                 .max(100, 'this title is too long')
                 .optional(),
+            // '' clears the description
+            description: descriptionSchema.optional(),
             start: z
                 .string()
                 .regex(timeRegex, 'invalid time format')

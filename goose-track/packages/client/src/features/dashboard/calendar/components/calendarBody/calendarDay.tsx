@@ -41,6 +41,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useToast } from '@/components/toast/toastProvider'
+import { getDescriptionPreview } from '@/lib/taskDescription'
 
 const DRAG_TYPES = {
     TASK: 'drag_task',
@@ -290,7 +291,7 @@ const TasksContainer = ({
 
     const sourceContainerId = active?.data?.current?.container as string
     const shouldMarkTask = sourceContainerId !== id && isOver && activeId
-    const { EditTask, openEditTask } = UseEditTask({
+    const { editTaskDialog, openEditTask } = UseEditTask({
         container: id,
         date: tasksDate,
         title,
@@ -376,7 +377,7 @@ const TasksContainer = ({
                 ))}
                 {shouldMarkTask && <ListPreview />}
             </ul>
-            <EditTask />
+            {editTaskDialog}
             <DeleteTask />
             <div className="w-full mt-auto">
                 <AddTask container={id} date={tasksDate} title={title} />
@@ -520,13 +521,22 @@ const Task = ({
                 <span className="mt-1">
                     <DraggableIcon className="fill-text/70" />
                 </span>
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 text-sm font-semibold leading-5 md:text-base">
                         {task.title}
                     </p>
                     <p className="mt-1 text-xs text-text/60">
                         {task.start} - {task.end}
                     </p>
+                    {task.description && (
+                        <p
+                            className="mt-2 line-clamp-2 break-words text-xs text-text/75"
+                            title={task.description}
+                            data-testid="task-description-preview"
+                        >
+                            {getDescriptionPreview(task.description)}
+                        </p>
+                    )}
                 </div>
             </div>
             <div className="flex items-center justify-between">

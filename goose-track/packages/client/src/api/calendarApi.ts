@@ -1,6 +1,8 @@
 import { parseTime } from '@/lib/utils'
 import type { priorites, TasksDate } from '@/redux/calendarSlice'
 import ApiService, { type Response } from '.'
+import type { TaskAttachment } from './attachmentsApi'
+import { TASK_DESCRIPTION_MAX_LENGTH } from '@/lib/taskDescription'
 import { isAxiosError } from 'axios'
 import dayjs from 'dayjs'
 import { z } from 'zod'
@@ -26,6 +28,15 @@ export const taskFormSchema = z
             .string()
             .min(5, 'the title should contain at least 5 letters')
             .max(100, 'this title is to long'),
+        // Optional; trimmed like the server does, so the limit matches.
+        description: z
+            .string()
+            .trim()
+            .max(
+                TASK_DESCRIPTION_MAX_LENGTH,
+                `the description can be at most ${TASK_DESCRIPTION_MAX_LENGTH} characters long`
+            )
+            .optional(),
         start: z.string().refine(validTime),
         end: z.string().refine(validTime),
     })
@@ -51,8 +62,12 @@ export type UploadTaskFields = z.infer<typeof uploadTaskSchema>
 
 /** The shape of a task document as returned by the API. */
 export type PersistedTask = {
+    /** Present on every task the API returns; optional for older cached data. */
+    attachments?: TaskAttachment[]
     _id: string
     title: string
+    /** '' when the task has none (older API responses may omit it). */
+    description?: string
     start: string
     end: string
     priority: (typeof priorites)[number]

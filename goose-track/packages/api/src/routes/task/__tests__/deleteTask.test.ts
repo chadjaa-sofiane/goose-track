@@ -88,6 +88,17 @@ describe('deleteTask', () => {
         expect(response.body.errors).toEqual({ task: 'task not found' })
     })
 
+    it('should return 400 (not 500) for a malformed task id', async () => {
+        const { cookie } = await createUserWithToken('johndoe@email.com')
+
+        const response = await request(app)
+            .delete(pathFor('not-an-id'))
+            .set('Cookie', cookie)
+
+        expect(response.status).toBe(400)
+        expect(response.body.issues).toBeDefined()
+    })
+
     it('should return 404 when deleting the same task twice', async () => {
         const { user, cookie } = await createUserWithToken('johndoe@email.com')
         const task = await createTaskFor(user._id)

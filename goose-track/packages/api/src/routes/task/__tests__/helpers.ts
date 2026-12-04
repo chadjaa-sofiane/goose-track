@@ -11,7 +11,9 @@ export const createUserWithToken = async (email: string) => {
         algorithm: 'argon2d',
     })
     const user = await new User({
-        name: 'John Doe',
+        // `name` is unique on the User model, so derive it from the email:
+        // tests that need two users would otherwise collide.
+        name: `user ${email}`,
         email,
         password: hashPassword,
     }).save()

@@ -1,10 +1,13 @@
 import Task from '@/models/task'
+import config from '@/configs/config'
+import { deleteObjects } from '@/lib/storage'
 import { RequestHandler } from 'express'
 import { z } from 'zod'
+import { objectIdSchema } from '@/lib/objectId'
 
 export const deleteTaskSchema = z.object({
     params: z.object({
-        id: z.string().min(1),
+        id: objectIdSchema,
     }),
 })
 
@@ -36,6 +39,22 @@ export const deleteTask: RequestHandler<Params> = async (req, res) => {
                     data: null,
                     errors: { task: 'task not found' },
                 })
+        }
+
+        // The task is gone, so its files are unreachable: remove them too.
+        // Failures only leave orphaned objects, so they're logged, not fatal.
+        const keys = deletedTask.attachments.map((attachment) => attachment.key)
+        if (keys.length) {
+            const failed = await deleteObjects(
+                keys,
+                config.storage.attachmentsBucket
+            )
+            if (failed.length) {
+                console.error(
+                    `failed to delete attachment objects of task ${deletedTask._id}:`,
+                    failed
+                )
+            }
         }
 
         return res

@@ -2,9 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createStore } from '../store'
 import calendarReducer, {
     addTask,
+    addTaskToDate,
+    createEmptyContainer,
     fetchTasksForMonthAsync,
     getMonthKey,
     groupTasksByDateAndContainer,
+    setTaskAttachments,
 } from '../calendarSlice'
 import { logoutAsync } from '../authSlice'
 import * as calendarApi from '@/api/calendarApi'
@@ -170,7 +173,7 @@ describe('fetchTasksForMonthAsync', () => {
             type: fetchTasksForMonthAsync.fulfilled.type,
             payload: {
                 success: true,
-                data: [persistedTask({ _id: 'z'.repeat(24), date: localDay(2024, 0, 5), title: 'stale persisted' })],
+                data: [persistedTask({ _id: 'f'.repeat(24), date: localDay(2024, 0, 5), title: 'stale persisted' })],
                 errors: null,
             },
             meta: { arg: { year: 2023, month: 11 }, requestId: 'x', requestStatus: 'fulfilled' },
@@ -213,5 +216,89 @@ describe('fetchTasksForMonthAsync', () => {
         })
         expect(afterLogout.containers).toEqual({})
         expect(afterLogout.tasksStatus).toEqual({})
+    })
+})
+
+describe('task attachments in the calendar state', () => {
+    const date = { year: 2024, month: 0, date: 10 }
+    const attachment = {
+        _id: 'att1',
+        name: 'spec.pdf',
+        size: 1024,
+        mimeType: 'application/pdf',
+        uploadedAt: '2024-01-10T09:00:00.000Z',
+    }
+
+    const storeWithTask = () => {
+        const store = createStore()
+        store.dispatch(createEmptyContainer({ date }))
+        store.dispatch(
+            addTaskToDate({
+                date,
+                title: 'a task title',
+                start: '10:00',
+                end: '12:00',
+                priority: 'low',
+            })
+        )
+        return store
+    }
+
+    const taskOf = (store: ReturnType<typeof createStore>) =>
+        store.getState().calendar.containers[date.year][date.month][date.date][0]
+            .tasks[0]
+
+    it('gives newly created tasks an empty attachment list', () => {
+        expect(taskOf(storeWithTask()).attachments).toEqual([])
+    })
+
+    it('keeps the attachments of tasks loaded from the API', () => {
+        const grouped = groupTasksByDateAndContainer([
+            persistedTask({
+                _id: 'task-1',
+                date: localDay(2024, 0, 10),
+                attachments: [attachment],
+            }),
+            persistedTask({ _id: 'task-2', date: localDay(2024, 0, 10) }),
+        ])
+        const tasks = grouped[2024][0][10][0].tasks
+        expect(tasks[0].attachments).toEqual([attachment])
+        // tasks stored before the feature existed have none
+        expect(tasks[1].attachments).toEqual([])
+    })
+
+    it('setTaskAttachments replaces them, wherever the task sits', () => {
+        const store = storeWithTask()
+        const taskId = taskOf(store).id
+
+        store.dispatch(
+            setTaskAttachments({ date, taskId, attachments: [attachment] })
+        )
+        expect(taskOf(store).attachments).toEqual([attachment])
+
+        store.dispatch(setTaskAttachments({ date, taskId, attachments: [] }))
+        expect(taskOf(store).attachments).toEqual([])
+    })
+
+    it('ignores unknown tasks and days instead of throwing', () => {
+        const store = storeWithTask()
+        const before = store.getState().calendar.containers
+
+        store.dispatch(
+            setTaskAttachments({
+                date,
+                taskId: 'does-not-exist',
+                attachments: [attachment],
+            })
+        )
+        store.dispatch(
+            setTaskAttachments({
+                date: { year: 2030, month: 5, date: 1 },
+                taskId: 'whatever',
+                attachments: [attachment],
+            })
+        )
+
+        expect(store.getState().calendar.containers).toEqual(before)
     })
 })

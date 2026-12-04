@@ -1,5 +1,6 @@
 import { PayloadAction, createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import dayjs from 'dayjs'
+import type { TaskAttachment } from '@/api/attachmentsApi'
 import {
     fetchTasks,
     getVisibleMonthRange,
@@ -35,11 +36,15 @@ export type Task = {
     createdAt: string
     userId: string
     title: string
+    /** Optional longer text; '' when the task has none. */
+    description: string
     start: string
     end: string
     // status?: number
     // date: string
     priority: (typeof priorites)[number]
+    /** Files attached to the task; only the attachment endpoints change them. */
+    attachments: TaskAttachment[]
 }
 
 export type Container = {
@@ -121,9 +126,11 @@ const toTask = (task: PersistedTask): Task => ({
     createdAt: task.createdAt,
     userId: task.userId,
     title: task.title,
+    description: task.description ?? '',
     start: task.start,
     end: task.end,
     priority: task.priority,
+    attachments: task.attachments ?? [],
 })
 
 /**
@@ -396,7 +403,10 @@ const calendarSlice = createSlice({
                                       ...container.tasks,
                                       {
                                           userId: 'something something',
+                                          attachments: [],
                                           ...taskInputs,
+                                          description:
+                                              taskInputs.description ?? '',
                                       },
                                   ],
                               }
@@ -450,7 +460,9 @@ const calendarSlice = createSlice({
 
                 targetContainer?.tasks.push({
                     userId: 'something something',
+                    attachments: [],
                     ...taskInputs,
+                    description: taskInputs.description ?? '',
                 })
             },
             prepare: (inputs: TaskForDatePayload) => {
@@ -497,6 +509,31 @@ const calendarSlice = createSlice({
             )
             if (targetTask) {
                 targetTask.id = toId
+            }
+        },
+        /**
+         * Replaces the attachments of a task after an upload/delete. The task
+         * is looked up across the containers of that day, so callers don't need
+         * to know which container it currently sits in.
+         */
+        setTaskAttachments: (
+            state,
+            action: PayloadAction<{
+                date: TasksDate
+                taskId: string
+                attachments: TaskAttachment[]
+            }>
+        ) => {
+            const { date, taskId, attachments } = action.payload
+            const containers =
+                state.containers[date.year]?.[date.month]?.[date.date]
+            if (!containers) return
+            for (const container of containers) {
+                const task = container.tasks.find((t) => t.id === taskId)
+                if (task) {
+                    task.attachments = attachments
+                    return
+                }
             }
         },
         deleteTask: (
@@ -701,6 +738,7 @@ export const {
     restoreTask,
     replaceTaskId,
     deleteTask,
+    setTaskAttachments,
     editTask,
     addContainer,
     updateContainerTitle,
